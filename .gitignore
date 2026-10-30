@@ -16,33 +16,53 @@ venv/
 env/
 ENV/
 
-# Model weights (large binary files)
+# Model weights & large binaries
 weights/*.pt
 weights/*.pth
 weights/*.onnx
+*.pt
+*.pth
+*.onnx
 
-# Outputs / results
+# Inspection runtime, work & deliverables
+work/
+scratch/
 outputs/
+guasti_panelli/
+
+# Large GIS & Photogrammetry rasters/projects
+*.tif
+*.tiff
+*.tfw
+*.psx
+*.files/
+*.dxf
+
+# Database runtime
+*.db
+*.sqlite
+*.sqlite3
 
 # Data (thermal images — large)
 data/
+downloads/
 
 # Ultralytics cache
 runs/
 
-# IDE
+# IDE & OS
 .vscode/
 .idea/
 *.code-workspace
-
-# OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Secrets / local config
+# Secrets & local overrides
 .env
 *.local
+secrets/
 
-# Claude Code session state
+# Agent & tool states
 .claude/
+.agents/

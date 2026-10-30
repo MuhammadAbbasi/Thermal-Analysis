@@ -1,0 +1,139 @@
+"""PV thermography inspection, one area at a time. Run from the repo root with PYTHONPATH=src.
+
+  1. python -m pv_inspect detect  --site sites/mazara_a2a.json --area "Lotto 5"
+  2. Review work/<area>/defects.csv + previews/: put y in "approve", fix "type" if needed.
+     Missing defect?  python -m pv_inspect add --site ... --area ... TX3-INV12-STR10-Panel14
+  3. MCP: open_project(<thermal_psx>, read_only) then
+          project_points_to_cameras(work/<area>/points.json, work/<area>/cameras.json)
+  4. python -m pv_inspect measure --site ... --area ...
+  5. Open work/<area>/review/: each image = final thermal crop + matched RGB photo.
+     Put y in "confirm" for true defects (leave empty / n for false positives).
+  6. python -m pv_inspect deliver --site ... --area ...   (only confirmed rows are delivered)
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+
+from pv_inspect import cad
+
+FIELDS = ["approve", "confirm", "panel_id", "legacy_id", "type", "note", "contrast", "hot_px", "edge_m", "hot_x", "hot_y", "quad",
+          "t_camera", "t_path", "v_path", "t_poly", "t_hot_px", "t_hot_box", "max_c", "ref_c", "delta_c", "severity", "temp_method"]
+YES = {"y", "yes", "x", "1", "true", "si", "sì"}
+
+
+def load(wd: str) -> list[dict]:
+    path = os.path.join(wd, "defects.csv")
+    return list(csv.DictReader(open(path, encoding="utf-8-sig"))) if os.path.exists(path) else []
+
+
+def save(wd: str, rows: list[dict]) -> None:
+    """defects.csv (review sheet) + points.json (MCP input: hotspot first, then the 4 panel corners)."""
+    for r in rows:
+        if isinstance(r["quad"], list):
+            r["quad"] = json.dumps(r["quad"])
+    with open(os.path.join(wd, "defects.csv"), "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, FIELDS, extrasaction="ignore", restval="")
+        w.writeheader()
+        w.writerows(rows)
+    pts = [{"id": r["panel_id"], "points": [[float(r["hot_x"]), float(r["hot_y"])]] + json.loads(r["quad"])}
+           for r in rows]
+    json.dump(pts, open(os.path.join(wd, "points.json"), "w"), indent=1)
+
+
+def approved(rows: list[dict], col: str = "approve") -> list[dict]:
+    return [r for r in rows if (r.get(col) or "").strip().lower() in YES]
+
+
+def cmd_detect(cfg, area, wd, args):
+    from pv_inspect.detect import Ortho, detect, preview
+    ortho = Ortho(cfg["areas"][area]["ortho"])
+    panels = cad.load_panels(cfg, ortho.extent)
+    rows = load(wd)
+    known = {r["panel_id"] for r in rows}
+    found = detect(ortho, panels, cfg)
+    warn = cfg["detect"].get("edge_warn_m", 0.15)
+    os.makedirs(os.path.join(wd, "previews"), exist_ok=True)
+    for i, r in enumerate(found, 1):
+        if r["edge_m"] < warn:
+            r["note"] = "CHECK: hotspot near panel border, verify panel number"
+        preview(ortho, panels, r, os.path.join(wd, "previews", f"{i:03d}_{r['panel_id']}.jpg"))
+    rows += [r for r in found if r["panel_id"] not in known]  # keep earlier review decisions
+    save(wd, rows)
+    print(f"{len(found)} candidates ({sum(r['panel_id'] not in known for r in found)} new) -> {wd}\\defects.csv")
+
+
+def cmd_add(cfg, area, wd, args):
+    panels = cad.load_panels(cfg)
+    rows = load(wd)
+    for text in args.panels:
+        pid = cad.normalize_id(text)
+        if pid not in panels:
+            raise SystemExit(f"{pid} not found in the CAD")
+        if any(r["panel_id"] == pid for r in rows):
+            continue
+        q = panels[pid].quad()
+        rows.append({"approve": "y", "panel_id": pid, "legacy_id": panels[pid].legacy_id, "note": "manual",
+                     "type": args.type, "quad": q,
+                     "hot_x": round(sum(c[0] for c in q) / 4, 2), "hot_y": round(sum(c[1] for c in q) / 4, 2)})
+    save(wd, rows)
+
+
+def cmd_measure(cfg, area, wd, args):
+    from pv_inspect import thermal
+    from pv_inspect.deliver import review_sheet
+    os.makedirs(os.path.join(wd, "review"), exist_ok=True)
+    cams = json.load(open(os.path.join(wd, "cameras.json")))
+    rows = load(wd)
+    th = cfg["thermal"]
+    for r in approved(rows):
+        c = cams.get(r["panel_id"])
+        if not c:
+            print(f"  {r['panel_id']}: no thermal photo covers it (re-run project_points_to_cameras?)")
+            continue
+        m = thermal.measure(c["path"], c["pixels"], c["size"], th)
+        r.update({k: json.dumps(v) if isinstance(v, list) else v for k, v in m.items()})
+        r.update(t_camera=c["camera"], t_path=c["path"], t_poly=json.dumps(c["pixels"][1:5]),
+                 v_path=thermal.find_visual(c["path"]) or "", severity=thermal.severity(m["delta_c"], cfg["severity_c"]))
+        print(f"  {r['panel_id']}: max {m['max_c']} °C, ref {m['ref_c']} °C, dT {m['delta_c']:+} -> {r['severity']}"
+              + ("" if r["v_path"] else "  [no RGB twin found]"))
+        review_sheet(r, os.path.join(wd, "review", f"{r['panel_id']}.jpg"))
+    save(wd, rows)
+    print(f"Review images in {os.path.join(wd, 'review')} -> set confirm=y in defects.csv for true defects, then run deliver")
+
+
+def cmd_deliver(cfg, area, wd, args):
+    from pv_inspect.deliver import deliver
+    measured = [r for r in approved(load(wd)) if r["max_c"]]
+    rows = approved(measured, "confirm")
+    if len(rows) < len(measured):
+        print(f"  skipping {len(measured) - len(rows)} measured rows without confirm=y (false positives or not reviewed)")
+    if not rows:
+        return print("Nothing confirmed, nothing delivered.")
+    for name in deliver(rows, area, cfg):
+        print("  saved", name)
+    print(f"{len(rows)} defects delivered to {cfg['output_dirs']}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="pv_inspect", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["detect", "add", "measure", "deliver"])
+    ap.add_argument("panels", nargs="*", help="panel IDs for 'add' (any spelling)")
+    ap.add_argument("--site", required=True)
+    ap.add_argument("--area", required=True)
+    ap.add_argument("--type", default="", help="defect type for 'add'")
+    args = ap.parse_args()
+    cfg = json.load(open(args.site, encoding="utf-8"))
+    if args.area not in cfg["areas"]:
+        raise SystemExit(f"Unknown area {args.area!r}; config has {list(cfg['areas'])}")
+    wd = os.path.join(cfg["work_dir"], re.sub(r"\W+", "-", args.area.lower()).strip("-"))
+    os.makedirs(wd, exist_ok=True)
+    globals()[f"cmd_{args.command}"](cfg, args.area, wd, args)
+
+
+if __name__ == "__main__":
+    main()

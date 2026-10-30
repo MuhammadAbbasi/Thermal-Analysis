@@ -1,0 +1,77 @@
+{
+  "site": "Mazara A2A",
+  "crs": "EPSG::32633",
+  "_comment_paths": "Local mode: the agent terminal cannot reach \\S01. CAD is read from the local mirror of the master DXF (\\S01\\get\\2025.01 Mazara 01 A2A\\05 - Thermography\\TERMOGRAFIE VOLO\\2 Sfondo\\Sfondo principale.dxf); deliverables and hatches are written locally and mirrored to \\S01 by the host.",
+  "dxf": "Sfondo principale_hotspots.dxf",
+  "dxf_out": "Sfondo principale_hotspots.dxf",
+  "hotspot_layer": "HOTSPOTS_TERMOGRAFIA",
+  "string_layer": "PVcase Stringing Numbers",
+  "tracker_block_prefix": "1P",
+  "panels_per_string": 25,
+  "work_dir": "work",
+  "output_dirs": [
+    "guasti_panelli"
+  ],
+  "detect": {
+    "_comment": "Tuned on Lotto 5 (2026-09-30): finds all 16 confirmed defects among 49 candidates (all in the top 32). Values are palette levels of heat_channel above the string median.",
+    "heat_channel": 1,
+    "inset_m": [
+      0.3,
+      0.12
+    ],
+    "table_end_inset_m": 0.5,
+    "min_contrast": 50,
+    "hot_delta": 40,
+    "min_hot_px": 4,
+    "area_delta": 20,
+    "area_min_frac": 0.05,
+    "edge_warn_m": 0.15
+  },
+  "thermal": {
+    "_comment": "DJI Thermal SDK dji_irp (version with Matrice 4T support). SDK limits distance to 25 m.",
+    "dji_irp": "C:\\DJI\\dji_thermal_sdk\\utility\\bin\\windows\\release_x64\\dji_irp.exe",
+    "dji_irp_args": [
+      "--distance",
+      "25",
+      "--humidity",
+      "50",
+      "--emissivity",
+      "0.85",
+      "--reflection",
+      "25"
+    ],
+    "hot_delta_c": 5.0,
+    "panel_inset_frac": [
+      0.06,
+      0.1
+    ]
+  },
+  "severity_c": [
+    [
+      40,
+      "Critical"
+    ],
+    [
+      20,
+      "Severe"
+    ],
+    [
+      10,
+      "Moderate"
+    ],
+    [
+      0,
+      "Minor"
+    ]
+  ],
+  "areas": {
+    "Lotto 5": {
+      "ortho": "scratch\\lotto5_thermal_ortho.tif",
+      "thermal_psx": "//S01/2 privato/2023.066 - FV Mazara A2A/TERMOGRAFIE/rilievo/2026.09.30/MazaraA2A lotto 5 TERMOGRAFIA.psx"
+    },
+    "Area 6": {
+      "ortho": "scratch\\area6_thermal_ortho.tif",
+      "thermal_psx": "//S01/2 privato/2023.066 - FV Mazara A2A/TERMOGRAFIE/rilievo/2026.09.30/MazaraA2A lotto ingresso TERMOGRAFIA.psx"
+    }
+  }
+}
