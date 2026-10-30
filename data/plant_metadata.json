@@ -1,0 +1,282 @@
+{
+  "plant_name": "24S002_2E400 — Mazara del Vallo PV Plant",
+  "source_file": "24S002_2E400 - Layout stringhe REV03 per thermografia.dwf",
+  "coordinate_system": "ETRF2000/UTM-33N → WGS84",
+  "plant_centroid": {
+    "lat": 37.834954,
+    "lon": 13.000387
+  },
+  "wgs84_bounds": {
+    "lat_min": 37.82261,
+    "lat_max": 37.841446,
+    "lon_min": 12.989297,
+    "lon_max": 13.008892
+  },
+  "totals": {
+    "its_zones": 20,
+    "strings": 1181,
+    "dc_combiners": 72,
+    "modules_approx": 147336,
+    "points_extracted": 6185
+  },
+  "its_zones": {
+    "ITS 12": {
+      "centroid_lat": 37.833705,
+      "centroid_lon": 13.003003,
+      "total_modules": 6984,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "2× 2p24, 29× 2p36, 50× 2p48",
+      "structures": {
+        "2p36": 29,
+        "2p48": 50,
+        "2p24": 2
+      }
+    },
+    "ITS 2": {
+      "centroid_lat": 37.834768,
+      "centroid_lon": 12.992141,
+      "total_modules": 7392,
+      "est_strings": 59,
+      "dc_combiners": 4,
+      "table_config": "4× 2p36, 74× 2p48",
+      "structures": {
+        "2p48": 74,
+        "2p36": 4
+      }
+    },
+    "ITS 14": {
+      "centroid_lat": 37.823745,
+      "centroid_lon": 13.003942,
+      "total_modules": 6960,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "10× 2p24, 6× 2p36, 63× 2p48",
+      "structures": {
+        "2p24": 10,
+        "2p36": 6,
+        "2p48": 63
+      }
+    },
+    "ITS 11": {
+      "centroid_lat": 37.838887,
+      "centroid_lon": 13.002454,
+      "total_modules": 7272,
+      "est_strings": 58,
+      "dc_combiners": 4,
+      "table_config": "9× 2p24, 31× 2p36, 48× 2p48",
+      "structures": {
+        "2p24": 9,
+        "2p36": 31,
+        "2p48": 48
+      }
+    },
+    "ITS 5": {
+      "centroid_lat": 37.838258,
+      "centroid_lon": 12.996574,
+      "total_modules": 8256,
+      "est_strings": 66,
+      "dc_combiners": 18,
+      "table_config": "24× 2p36, 68× 2p48",
+      "structures": {
+        "2p48": 68,
+        "2p36": 24
+      }
+    },
+    "ITS 6": {
+      "centroid_lat": 37.831593,
+      "centroid_lon": 12.99902,
+      "total_modules": 7296,
+      "est_strings": 58,
+      "dc_combiners": 4,
+      "table_config": "19× 2p24, 30× 2p36, 44× 2p48",
+      "structures": {
+        "2p36": 30,
+        "2p24": 19,
+        "2p48": 44
+      }
+    },
+    "ITS 16": {
+      "centroid_lat": 37.826491,
+      "centroid_lon": 13.004194,
+      "total_modules": 7632,
+      "est_strings": 61,
+      "dc_combiners": 4,
+      "table_config": "3× 2p24, 20× 2p36, 63× 2p48",
+      "structures": {
+        "2p24": 3,
+        "2p36": 20,
+        "2p48": 63
+      }
+    },
+    "ITS 20": {
+      "centroid_lat": 37.833909,
+      "centroid_lon": 13.007648,
+      "total_modules": 9048,
+      "est_strings": 73,
+      "dc_combiners": 4,
+      "table_config": "11× 2p24, 21× 2p36, 73× 2p48",
+      "structures": {
+        "2p24": 11,
+        "2p36": 21,
+        "2p48": 73
+      }
+    },
+    "ITS 19": {
+      "centroid_lat": 37.834562,
+      "centroid_lon": 13.00562,
+      "total_modules": 6360,
+      "est_strings": 51,
+      "dc_combiners": 3,
+      "table_config": "5× 2p24, 5× 2p36, 60× 2p48",
+      "structures": {
+        "2p24": 5,
+        "2p48": 60,
+        "2p36": 5
+      }
+    },
+    "ITS 17": {
+      "centroid_lat": 37.837574,
+      "centroid_lon": 13.004937,
+      "total_modules": 7656,
+      "est_strings": 61,
+      "dc_combiners": 4,
+      "table_config": "2× 2p24, 21× 2p36, 63× 2p48",
+      "structures": {
+        "2p48": 63,
+        "2p24": 2,
+        "2p36": 21
+      }
+    },
+    "ITS 15": {
+      "centroid_lat": 37.835941,
+      "centroid_lon": 13.003807,
+      "total_modules": 7032,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "20× 2p24, 7× 2p36, 58× 2p48",
+      "structures": {
+        "2p48": 58,
+        "2p36": 7,
+        "2p24": 20
+      }
+    },
+    "ITS 8": {
+      "centroid_lat": 37.835265,
+      "centroid_lon": 13.001279,
+      "total_modules": 7008,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "4× 2p24, 12× 2p36, 62× 2p48",
+      "structures": {
+        "2p36": 12,
+        "2p24": 4,
+        "2p48": 62
+      }
+    },
+    "ITS 9": {
+      "centroid_lat": 37.83105,
+      "centroid_lon": 13.001766,
+      "total_modules": 7056,
+      "est_strings": 57,
+      "dc_combiners": 3,
+      "table_config": "3× 2p24, 24× 2p36, 54× 2p48",
+      "structures": {
+        "2p48": 54,
+        "2p24": 3,
+        "2p36": 24
+      }
+    },
+    "ITS 13": {
+      "centroid_lat": 37.8404,
+      "centroid_lon": 13.003215,
+      "total_modules": 6936,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "5× 2p24, 21× 2p36, 54× 2p48",
+      "structures": {
+        "2p24": 5,
+        "2p48": 54,
+        "2p36": 21
+      }
+    },
+    "ITS 1": {
+      "centroid_lat": 37.833623,
+      "centroid_lon": 12.990373,
+      "total_modules": 7416,
+      "est_strings": 59,
+      "dc_combiners": 18,
+      "table_config": "4× 2p24, 7× 2p36, 70× 2p48",
+      "structures": {
+        "2p24": 4,
+        "2p36": 7,
+        "2p48": 70
+      }
+    },
+    "ITS 3": {
+      "centroid_lat": 37.834706,
+      "centroid_lon": 12.994095,
+      "total_modules": 7608,
+      "est_strings": 61,
+      "dc_combiners": 18,
+      "table_config": "4× 2p24, 19× 2p36, 63× 2p48",
+      "structures": {
+        "2p36": 19,
+        "2p24": 4,
+        "2p48": 63
+      }
+    },
+    "ITS 4": {
+      "centroid_lat": 37.8389,
+      "centroid_lon": 12.994995,
+      "total_modules": 7728,
+      "est_strings": 62,
+      "dc_combiners": 18,
+      "table_config": "10× 2p24, 10× 2p36, 68× 2p48",
+      "structures": {
+        "2p48": 68,
+        "2p36": 10,
+        "2p24": 10
+      }
+    },
+    "ITS 7": {
+      "centroid_lat": 37.833324,
+      "centroid_lon": 13.000391,
+      "total_modules": 7128,
+      "est_strings": 57,
+      "dc_combiners": 3,
+      "table_config": "8× 2p24, 19× 2p36, 56× 2p48",
+      "structures": {
+        "2p24": 8,
+        "2p48": 56,
+        "2p36": 19
+      }
+    },
+    "ITS 10": {
+      "centroid_lat": 37.837283,
+      "centroid_lon": 13.002389,
+      "total_modules": 6984,
+      "est_strings": 56,
+      "dc_combiners": 3,
+      "table_config": "26× 2p24, 5× 2p36, 56× 2p48",
+      "structures": {
+        "2p48": 56,
+        "2p36": 5,
+        "2p24": 26
+      }
+    },
+    "ITS 18": {
+      "centroid_lat": 37.839191,
+      "centroid_lon": 13.004896,
+      "total_modules": 7584,
+      "est_strings": 61,
+      "dc_combiners": 4,
+      "table_config": "12× 2p24, 20× 2p36, 58× 2p48",
+      "structures": {
+        "2p24": 12,
+        "2p36": 20,
+        "2p48": 58
+      }
+    }
+  }
+}

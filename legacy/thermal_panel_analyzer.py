@@ -43,9 +43,11 @@ import numpy as np
 
 try:
     from scipy import ndimage as ndi  # noqa: F401  (used in future Gaussian fallback)
+    from scipy.signal import find_peaks
     SCIPY_AVAILABLE = True
 except ImportError:
     SCIPY_AVAILABLE = False
+    find_peaks = None
 
 
 # ─── CONFIGURABLE PARAMETERS ──────────────────────────────────────────────────
@@ -63,18 +65,20 @@ THERMAL_OFFSET: float = -273.15    # converts Kelvin → Celsius
 PSEUDO_COLOR_TEMP_MIN: float = 15.0   # °C at pixel value 0
 PSEUDO_COLOR_TEMP_MAX: float = 80.0   # °C at pixel value 255
 
-# -- Panel geometry filters ---------------------------------------------------
-MIN_PANEL_AREA: int   = 800        # px² — smaller contours are noise or shadow
-MAX_PANEL_AREA: int   = 100_000    # px² — larger contours are multi-panel blobs
-PANEL_ASPECT_RATIO_MIN: float = 0.3   # height / width (landscape ≈ 0.5, portrait ≈ 1.8)
-PANEL_ASPECT_RATIO_MAX: float = 4.0
-PANEL_SOLIDITY_MIN:    float = 0.72   # contour_area / convex_hull_area; filters L-shapes
+# -- Texture-based masking (Skipping Grass) -----------------------------------
+TEXTURE_STD_THRESHOLD_CELSIUS: float = 2.2  # Max local temp std dev to be considered panel
+TEXTURE_WINDOW_SIZE:           int = 15     # Window size (px) for local stats calculation
+MORPH_CLOSE_KERNEL:            int = 9      # Morphological close kernel size (px)
+MORPH_OPEN_KERNEL:             int = 9      # Morphological open kernel size (px)
 
-# -- Background masking -------------------------------------------------------
-# Pixels whose temperature falls outside [LOW, HIGH] percentiles are masked out.
-BG_PERCENTILE_LOW:  int = 15     # below this → sky reflection, deep shadow
-BG_PERCENTILE_HIGH: int = 99     # above this → sun glint or sensor artifact
-MORPH_KERNEL_SIZE:  int = 11     # morphological close kernel (px); fills panel interiors
+# -- Column geometry & Grid extraction filters --------------------------------
+MIN_COLUMN_AREA:               int = 10_000 # Min pixel area for a column contour
+MIN_COLUMN_WIDTH:              int = 100    # Min width (px) for a column contour
+GRID_PERCENTILE:               float = 25.0 # Percentile along row to use for 1D profile
+GRID_SMOOTH_KERNEL:            int = 31     # Gaussian blur kernel size for 1D profile smoothing
+GRID_MIN_DISTANCE:             int = 120    # Min spacing (px) between horizontal panel gaps
+GRID_MIN_PROMINENCE:           float = 0.5  # Min prominence of peaks (minima) in the profile
+MIN_PANEL_HEIGHT:              int = 80     # Min height (px) for an individual panel module
 
 # -- Hot spot detection -------------------------------------------------------
 HOT_SPOT_DELTA_CELSIUS:     float = 15.0    # °C above panel mean to flag as hot spot
@@ -218,113 +222,135 @@ def load_bgr(path: Path, gray_fallback: np.ndarray) -> np.ndarray:
 def create_panel_mask(temp_map: np.ndarray) -> np.ndarray:
     """
     Return a binary mask (uint8, 255 = panel region, 0 = background).
-
-    Algorithm:
-      1. Temperature percentile thresholding — keeps mid-to-high range pixels
-         (panels are warmer than grass/sky under operating conditions)
-      2. Morphological closing — fills the interior of each panel rectangle
-      3. Small-blob removal — discards noise below half the minimum panel size
+    Uses local standard deviation (texture analysis) to isolate smooth panel regions 
+    from highly textured grass/ground lanes.
     """
-    low  = np.percentile(temp_map, BG_PERCENTILE_LOW)
-    high = np.percentile(temp_map, BG_PERCENTILE_HIGH)
-    temp_mask = np.where(
-        (temp_map >= low) & (temp_map <= high), np.uint8(255), np.uint8(0)
-    )
+    # Compute local standard deviation of temperature
+    mean = cv2.blur(temp_map, (TEXTURE_WINDOW_SIZE, TEXTURE_WINDOW_SIZE))
+    mean_sq = cv2.blur(temp_map * temp_map, (TEXTURE_WINDOW_SIZE, TEXTURE_WINDOW_SIZE))
+    var = np.clip(mean_sq - mean * mean, 0, None)
+    std = np.sqrt(var)
+    
+    # Keep smooth regions (low std dev)
+    raw_mask = np.where(std < TEXTURE_STD_THRESHOLD_CELSIUS, np.uint8(255), np.uint8(0))
+    
+    # Morphological closing to fill panel interior gaps
+    close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (MORPH_CLOSE_KERNEL, MORPH_CLOSE_KERNEL))
+    closed = cv2.morphologyEx(raw_mask, cv2.MORPH_CLOSE, close_k)
+    
+    # Morphological opening to remove small low-variance grass/shadow noise
+    open_k = cv2.getStructuringElement(cv2.MORPH_RECT, (MORPH_OPEN_KERNEL, MORPH_OPEN_KERNEL))
+    opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, open_k)
+    
+    return opened
 
-    k = cv2.getStructuringElement(
-        cv2.MORPH_RECT, (MORPH_KERNEL_SIZE, MORPH_KERNEL_SIZE)
-    )
-    closed = cv2.morphologyEx(temp_mask, cv2.MORPH_CLOSE, k, iterations=2)
-
-    cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    mask = np.zeros_like(closed)
-    for c in cnts:
-        if cv2.contourArea(c) >= MIN_PANEL_AREA * 0.4:
-            cv2.drawContours(mask, [c], -1, 255, cv2.FILLED)
-
-    return mask
 
 
 # ─── PANEL SEGMENTATION ───────────────────────────────────────────────────────
 
+def _find_peaks_fallback(signal: np.ndarray, distance: int = 120, prominence: float = 0.5) -> np.ndarray:
+    """Fallback NumPy-only local minimum (or peak) finder when scipy is not available."""
+    peaks = []
+    n = len(signal)
+    for i in range(n):
+        start = max(0, i - distance // 2)
+        end = min(n, i + distance // 2 + 1)
+        if signal[i] == np.min(signal[start:end]):
+            left_max = np.max(signal[:i]) if i > 0 else signal[i]
+            right_max = np.max(signal[i+1:]) if i < n - 1 else signal[i]
+            prom = min(left_max - signal[i], right_max - signal[i])
+            if prom >= prominence:
+                if not peaks or (i - peaks[-1] >= distance // 2):
+                    peaks.append(i)
+    return np.array(peaks)
+
+
 def segment_panels(mask: np.ndarray, temp_map: np.ndarray) -> List[Panel]:
     """
-    Detect individual solar panels from the binary mask.
+    Detect individual solar panels from the binary column mask.
 
     Steps:
-      1. Light erosion separates adjacent panels that touch edge-to-edge
-      2. Contour detection with area / aspect-ratio / solidity filters
-      3. Temperature statistics extracted per panel
-      4. Panels grouped into horizontal strings by y-centroid clustering
+      1. Find major vertical column contours
+      2. For each column, compute row-wise percentile profile
+      3. Use local minima of the profile (via scipy or custom fallback) to locate horizontal gaps
+      4. Partition the column into individual rectangular panel modules
     """
-    # Separate panels that share a border after masking
-    sep_k = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-    separated = cv2.erode(mask, sep_k, iterations=1)
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    columns = []
+    for c in cnts:
+        area = cv2.contourArea(c)
+        if area < MIN_COLUMN_AREA:
+            continue
+        x, y, w, h = cv2.boundingRect(c)
+        if w < MIN_COLUMN_WIDTH:
+            continue
+        columns.append(c)
 
-    cnts, _ = cv2.findContours(
-        separated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
+    # Sort columns left-to-right to establish column panel_id
+    columns = sorted(columns, key=lambda c: cv2.boundingRect(c)[0])
+
     panels: List[Panel] = []
+    for col_idx, c in enumerate(columns):
+        x, y, w, h = cv2.boundingRect(c)
 
-    for cnt in cnts:
-        area = cv2.contourArea(cnt)
-        if not (MIN_PANEL_AREA <= area <= MAX_PANEL_AREA):
-            continue
+        # Build mask for this specific column contour
+        col_mask = np.zeros_like(mask)
+        cv2.drawContours(col_mask, [c], -1, 255, cv2.FILLED)
 
-        px, py, pw, ph = cv2.boundingRect(cnt)
-        aspect = ph / max(pw, 1)
-        if not (PANEL_ASPECT_RATIO_MIN <= aspect <= PANEL_ASPECT_RATIO_MAX):
-            continue
+        # Calculate row-wise percentile profile along the column height
+        profile = []
+        for row_y in range(y, y + h):
+            row_pixels = temp_map[row_y, x : x + w]
+            row_mask_pixels = col_mask[row_y, x : x + w]
+            valid_pixels = row_pixels[row_mask_pixels == 255]
+            if len(valid_pixels) > 0:
+                profile.append(float(np.percentile(valid_pixels, GRID_PERCENTILE)))
+            else:
+                profile.append(0.0)
+        profile = np.array(profile)
 
-        hull_area = cv2.contourArea(cv2.convexHull(cnt))
-        if hull_area == 0 or area / hull_area < PANEL_SOLIDITY_MIN:
-            continue
+        # Smooth profile to remove localized hot spot influences
+        smoothed = cv2.GaussianBlur(profile.reshape(-1, 1), (1, GRID_SMOOTH_KERNEL), 0).flatten()
 
-        # Build per-panel temperature mask and extract pixel values
-        roi_mask = np.zeros(mask.shape, np.uint8)
-        cv2.drawContours(roi_mask, [cnt], -1, 255, cv2.FILLED)
-        pixels = temp_map[roi_mask == 255]
-        if len(pixels) == 0:
-            continue
+        # Locate local minima (peaks of the negative signal)
+        if find_peaks is not None:
+            peaks, _ = find_peaks(-smoothed, distance=GRID_MIN_DISTANCE, prominence=GRID_MIN_PROMINENCE)
+        else:
+            peaks = _find_peaks_fallback(-smoothed, distance=GRID_MIN_DISTANCE, prominence=GRID_MIN_PROMINENCE)
+        gap_y_coords = sorted([y + p for p in peaks])
 
-        panels.append(Panel(
-            contour   = cnt,
-            bbox      = (px, py, pw, ph),
-            centroid  = (px + pw / 2.0, py + ph / 2.0),
-            area      = area,
-            mean_temp = float(np.mean(pixels)),
-            max_temp  = float(np.max(pixels)),
-            min_temp  = float(np.min(pixels)),
-        ))
+        # Slice the column into individual rectangular panel modules
+        all_y_coords = [y] + gap_y_coords + [y + h]
+        for i in range(len(all_y_coords) - 1):
+            y1 = all_y_coords[i]
+            y2 = all_y_coords[i+1]
+            ph = y2 - y1
+            if ph < MIN_PANEL_HEIGHT:
+                continue
 
-    _assign_string_ids(panels, mask.shape[0])
+            px, py, pw = x, y1, w
+            p_contour = np.array([[[px, py]], [[px + pw, py]], [[px + pw, py + ph]], [[px, py + ph]]], dtype=np.int32)
+
+            # Extract valid panel pixels (inside the column contour) for temperature stats
+            panel_mask = col_mask[py:py+ph, px:px+pw]
+            panel_pixels = temp_map[py:py+ph, px:px+pw][panel_mask == 255]
+            if len(panel_pixels) == 0:
+                panel_pixels = temp_map[py:py+ph, px:px+pw].flatten() # fallback
+
+            panels.append(Panel(
+                contour   = p_contour,
+                bbox      = (px, py, pw, ph),
+                centroid  = (px + pw / 2.0, py + ph / 2.0),
+                area      = float(pw * ph),
+                mean_temp = float(np.mean(panel_pixels)),
+                max_temp  = float(np.max(panel_pixels)),
+                min_temp  = float(np.min(panel_pixels)),
+                string_id = i,       # Row index (top-to-bottom)
+                panel_id  = col_idx, # Column index (left-to-right)
+            ))
+
     return panels
 
-
-def _assign_string_ids(panels: List[Panel], img_height: int) -> None:
-    """
-    Cluster panels into horizontal strings by y-centroid proximity.
-    Assigns string_id (row index, top→bottom) and panel_id (column index,
-    left→right) in-place.
-    """
-    if not panels:
-        return
-
-    tol = STRING_GROUP_TOLERANCE * img_height
-    sorted_y = sorted(panels, key=lambda p: p.centroid[1])
-
-    sid, ref_y = 0, sorted_y[0].centroid[1]
-    for p in sorted_y:
-        if p.centroid[1] - ref_y > tol:
-            sid  += 1
-            ref_y = p.centroid[1]
-        p.string_id = sid
-
-    # Within each string, assign panel_id left→right
-    sorted_all = sorted(panels, key=lambda p: (p.string_id, p.centroid[0]))
-    for _sid, grp in groupby(sorted_all, key=lambda p: p.string_id):
-        for pid, p in enumerate(grp):
-            p.panel_id = pid
 
 
 # ─── DEFECT DETECTION ─────────────────────────────────────────────────────────

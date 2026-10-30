@@ -43,8 +43,10 @@ guasti_panelli/
 *.sqlite
 *.sqlite3
 
-# Data (thermal images — large)
-data/
+# Data (large drone rasters ignored, layout geojson/json preserved)
+data/*
+!data/*.json
+!data/*.geojson
 downloads/
 
 # Ultralytics cache

@@ -1,0 +1,424 @@
+{
+  "plant_name": "24S002_2E400 - Layout stringhe REV03 per thermografia",
+  "coordinate_system": "ETRF2000-UTM-F33",
+  "inverter_zones": [
+    {
+      "name": "ITS 1",
+      "id": "ITS1"
+    },
+    {
+      "name": "ITS 2",
+      "id": "ITS2"
+    },
+    {
+      "name": "ITS 3",
+      "id": "ITS3"
+    },
+    {
+      "name": "ITS 4",
+      "id": "ITS4"
+    },
+    {
+      "name": "ITS 5",
+      "id": "ITS5"
+    },
+    {
+      "name": "ITS 6",
+      "id": "ITS6"
+    },
+    {
+      "name": "ITS 7",
+      "id": "ITS7"
+    },
+    {
+      "name": "ITS 8",
+      "id": "ITS8"
+    },
+    {
+      "name": "ITS 9",
+      "id": "ITS9"
+    },
+    {
+      "name": "ITS 10",
+      "id": "ITS10"
+    },
+    {
+      "name": "ITS 11",
+      "id": "ITS11"
+    },
+    {
+      "name": "ITS 12",
+      "id": "ITS12"
+    },
+    {
+      "name": "ITS 13",
+      "id": "ITS13"
+    },
+    {
+      "name": "ITS 14",
+      "id": "ITS14"
+    },
+    {
+      "name": "ITS 15",
+      "id": "ITS15"
+    },
+    {
+      "name": "ITS 16",
+      "id": "ITS16"
+    },
+    {
+      "name": "ITS 17",
+      "id": "ITS17"
+    },
+    {
+      "name": "ITS 18",
+      "id": "ITS18"
+    },
+    {
+      "name": "ITS 19",
+      "id": "ITS19"
+    },
+    {
+      "name": "ITS 20",
+      "id": "ITS20"
+    }
+  ],
+  "its_catalog": {
+    "ITS1": {
+      "structures": {
+        "2p36": {
+          "tables": 7,
+          "modules": 504
+        },
+        "2p48": {
+          "tables": 70,
+          "modules": 6720
+        },
+        "2p24": {
+          "tables": 4,
+          "modules": 192
+        }
+      },
+      "total_modules": 7416
+    },
+    "ITS2": {
+      "structures": {
+        "2p36": {
+          "tables": 4,
+          "modules": 288
+        },
+        "2p48": {
+          "tables": 74,
+          "modules": 7104
+        }
+      },
+      "total_modules": 7392
+    },
+    "ITS3": {
+      "structures": {
+        "2p36": {
+          "tables": 19,
+          "modules": 1368
+        },
+        "2p48": {
+          "tables": 63,
+          "modules": 6048
+        },
+        "2p24": {
+          "tables": 4,
+          "modules": 192
+        }
+      },
+      "total_modules": 7608
+    },
+    "ITS4": {
+      "structures": {
+        "2p36": {
+          "tables": 10,
+          "modules": 720
+        },
+        "2p48": {
+          "tables": 68,
+          "modules": 6528
+        },
+        "2p24": {
+          "tables": 10,
+          "modules": 480
+        }
+      },
+      "total_modules": 7728
+    },
+    "ITS5": {
+      "structures": {
+        "2p48": {
+          "tables": 68,
+          "modules": 6528
+        },
+        "2p36": {
+          "tables": 24,
+          "modules": 1728
+        }
+      },
+      "total_modules": 8256
+    },
+    "ITS6": {
+      "structures": {
+        "2p36": {
+          "tables": 30,
+          "modules": 2160
+        },
+        "2p48": {
+          "tables": 44,
+          "modules": 4224
+        },
+        "2p24": {
+          "tables": 19,
+          "modules": 912
+        }
+      },
+      "total_modules": 7296
+    },
+    "ITS7": {
+      "structures": {
+        "2p36": {
+          "tables": 19,
+          "modules": 1368
+        },
+        "2p48": {
+          "tables": 56,
+          "modules": 5376
+        },
+        "2p24": {
+          "tables": 8,
+          "modules": 384
+        }
+      },
+      "total_modules": 7128
+    },
+    "ITS8": {
+      "structures": {
+        "2p24": {
+          "tables": 4,
+          "modules": 192
+        },
+        "2p48": {
+          "tables": 62,
+          "modules": 5952
+        },
+        "2p36": {
+          "tables": 12,
+          "modules": 864
+        }
+      },
+      "total_modules": 7008
+    },
+    "ITS9": {
+      "structures": {
+        "2p48": {
+          "tables": 54,
+          "modules": 5184
+        },
+        "2p36": {
+          "tables": 24,
+          "modules": 1728
+        },
+        "2p24": {
+          "tables": 3,
+          "modules": 144
+        }
+      },
+      "total_modules": 7056
+    },
+    "ITS10": {
+      "structures": {
+        "2p48": {
+          "tables": 56,
+          "modules": 5376
+        },
+        "2p36": {
+          "tables": 5,
+          "modules": 360
+        },
+        "2p24": {
+          "tables": 26,
+          "modules": 1248
+        }
+      },
+      "total_modules": 6984
+    },
+    "ITS11": {
+      "structures": {
+        "2p24": {
+          "tables": 9,
+          "modules": 432
+        },
+        "2p36": {
+          "tables": 31,
+          "modules": 2232
+        },
+        "2p48": {
+          "tables": 48,
+          "modules": 4608
+        }
+      },
+      "total_modules": 7272
+    },
+    "ITS12": {
+      "structures": {
+        "2p24": {
+          "tables": 2,
+          "modules": 96
+        },
+        "2p36": {
+          "tables": 29,
+          "modules": 2088
+        },
+        "2p48": {
+          "tables": 50,
+          "modules": 4800
+        }
+      },
+      "total_modules": 6984
+    },
+    "ITS13": {
+      "structures": {
+        "2p36": {
+          "tables": 21,
+          "modules": 1512
+        },
+        "2p48": {
+          "tables": 54,
+          "modules": 5184
+        },
+        "2p24": {
+          "tables": 5,
+          "modules": 240
+        }
+      },
+      "total_modules": 6936
+    },
+    "ITS14": {
+      "structures": {
+        "2p36": {
+          "tables": 6,
+          "modules": 432
+        },
+        "2p48": {
+          "tables": 63,
+          "modules": 6048
+        },
+        "2p24": {
+          "tables": 10,
+          "modules": 480
+        }
+      },
+      "total_modules": 6960
+    },
+    "ITS15": {
+      "structures": {
+        "2p24": {
+          "tables": 20,
+          "modules": 960
+        },
+        "2p48": {
+          "tables": 58,
+          "modules": 5568
+        },
+        "2p36": {
+          "tables": 7,
+          "modules": 504
+        }
+      },
+      "total_modules": 7032
+    },
+    "ITS16": {
+      "structures": {
+        "2p36": {
+          "tables": 20,
+          "modules": 1440
+        },
+        "2p48": {
+          "tables": 63,
+          "modules": 6048
+        },
+        "2p24": {
+          "tables": 3,
+          "modules": 144
+        }
+      },
+      "total_modules": 7632
+    },
+    "ITS17": {
+      "structures": {
+        "2p36": {
+          "tables": 21,
+          "modules": 1512
+        },
+        "2p48": {
+          "tables": 63,
+          "modules": 6048
+        },
+        "2p24": {
+          "tables": 2,
+          "modules": 96
+        }
+      },
+      "total_modules": 7656
+    },
+    "ITS18": {
+      "structures": {
+        "2p48": {
+          "tables": 58,
+          "modules": 5568
+        },
+        "2p36": {
+          "tables": 20,
+          "modules": 1440
+        },
+        "2p24": {
+          "tables": 12,
+          "modules": 576
+        }
+      },
+      "total_modules": 7584
+    },
+    "ITS19": {
+      "structures": {
+        "2p36": {
+          "tables": 5,
+          "modules": 360
+        },
+        "2p24": {
+          "tables": 5,
+          "modules": 240
+        },
+        "2p48": {
+          "tables": 60,
+          "modules": 5760
+        }
+      },
+      "total_modules": 6360
+    },
+    "ITS20": {
+      "structures": {
+        "2p48": {
+          "tables": 73,
+          "modules": 7008
+        },
+        "2p36": {
+          "tables": 21,
+          "modules": 1512
+        },
+        "2p24": {
+          "tables": 11,
+          "modules": 528
+        }
+      },
+      "total_modules": 9048
+    }
+  },
+  "utm_doubles_found": 0,
+  "utm_extent": {},
+  "total_strings": 1181,
+  "total_string_labels": 6415
+}
