@@ -64,6 +64,11 @@
       "Minor"
     ]
   ],
+  "portal": {
+    "_comment": "WebGIS portal (app/). panels = output of 'python -m pv_inspect gis'; manifest = default hotspots_summary.csv for 'Import pipeline results'.",
+    "panels": "data/mazara_panels.geojson",
+    "manifest": "Z:/2025.01 Mazara 01 A2A/05 - Thermography/TERMOGRAFIE VOLO/2 Sfondo/2026 10/guasti_panelli/hotspots_summary.csv"
+  },
   "areas": {
     "Lotto 5": {
       "ortho": "scratch\\lotto5_thermal_ortho.tif",

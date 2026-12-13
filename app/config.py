@@ -1,4 +1,17 @@
+import json
 import os
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "src"))  # the portal reuses the pv_inspect pipeline package
+
+# Plant shown by the portal: same site config as the pipeline (SITE env var overrides).
+SITE = json.load(open(os.environ.get("SITE", os.path.join(ROOT, "sites", "mazara_a2a.json")), encoding="utf-8"))
+
+
+def site_path(p: str) -> str:
+    """Config paths are relative to the repo root."""
+    return p if os.path.isabs(p) else os.path.join(ROOT, p)
 
 # DJI thermal camera sensor specs (focal_mm, sensor_w_mm, sensor_h_mm)
 SENSOR_SPECS = {

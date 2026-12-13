@@ -14,3 +14,4 @@ requests>=2.31.0
 sqlalchemy>=2.0.0
 ezdxf>=1.1.0
 matplotlib>=3.7.0
+pyproj>=3.6.0

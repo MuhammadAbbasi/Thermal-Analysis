@@ -10,11 +10,13 @@ GET  /campagne/{id}                      get campaign
 PATCH /campagne/{id}                     update campaign (WMS URL, stato…)
 GET  /campagne/{id}/anomalie             anomalies in campaign
 POST /campagne/{id}/import/{scan_id}     import YOLO scan into campaign
+POST /campagne/{id}/import-manifest      import pv_inspect hotspots_summary.csv (upsert by panel)
 
 GET  /anomalie                           list anomalies (filters: campagna, its, stato, gravita)
 GET  /anomalie/{id}                      get anomaly + interventions
 PATCH /anomalie/{id}                     update stato / note / component refs
 POST /anomalie/{id}/intervento           add maintenance intervention
+GET  /anomalie/{id}/foto/{termica|visiva} delivered photo, served byte-for-byte
 
 GET    /wms-layers                       list WMS layers
 POST   /wms-layers                       add WMS layer
@@ -23,14 +25,21 @@ DELETE /wms-layers/{id}                  remove
 """
 from __future__ import annotations
 
+import csv
 import json
+import os
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from pyproj import Transformer
 from sqlalchemy.orm import Session
+
+from pv_inspect.thermal import severity
+from app.config import SITE, site_path
 
 from app.database import (
     AnomaliaTermografica, CampagnaTermografica,
@@ -74,6 +83,10 @@ class InterventoCreate(BaseModel):
     operatore:       Optional[str] = None
     stato_post:      Optional[str] = None
     documento:       Optional[str] = None
+
+
+class ManifestImport(BaseModel):
+    path: Optional[str] = None  # default: portal.manifest in the site config
 
 
 class WmsLayerCreate(BaseModel):
@@ -227,6 +240,38 @@ def import_scan(camp_id: str, scan_id: str, db: Session = Depends(get_db)):
     return {"imported": imported, "campaign": camp_id}
 
 
+@router.post("/campagne/{camp_id}/import-manifest")
+def import_manifest(camp_id: str, body: Optional[ManifestImport] = None, db: Session = Depends(get_db)):
+    """Load delivered defects from the pipeline manifest. Re-imports update the same panel, never duplicate."""
+    if not db.query(CampagnaTermografica).get(camp_id):
+        raise HTTPException(404, f"Campaign '{camp_id}' not found")
+    path = site_path((body and body.path) or SITE["portal"]["manifest"])
+    if not os.path.exists(path):
+        raise HTTPException(404, f"Manifest not found: {path}")
+    folder = os.path.dirname(path)
+    to_ll = Transformer.from_crs(SITE["crs"].replace("::", ":"), "EPSG:4326", always_xy=True).transform
+    labels = [label for _, label in SITE["severity_c"]]
+    existing = {a.id_modulo: a for a in db.query(AnomaliaTermografica).filter(AnomaliaTermografica.id_campagna == camp_id)}
+    n = 0
+    for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+        pid, dt = r["Panel_ID"], float(r["Delta_T_C"])
+        # Older rows put severity and type in one column ("Critical Hotspot"); newer ones have Defect_Type.
+        first, _, rest = r["Severity"].partition(" ")
+        sev = first if first in labels else severity(dt, SITE["severity_c"])
+        lon, lat = to_ll(float(r["UTM_X"]), float(r["UTM_Y"]))
+        photo = lambda name: os.path.join(folder, name) if name and name != "N/A" else None
+        a = existing.get(pid) or AnomaliaTermografica(id=f"ANO-{uuid.uuid4().hex[:8].upper()}", id_campagna=camp_id)
+        a.id_modulo, a.id_stringa, a.id_its = pid, pid.rsplit("-", 1)[0], pid.split("-")[0]
+        a.tipo_anomalia = r.get("Defect_Type") or (rest if first in labels else r["Severity"])
+        a.gravita, a.delta_t, a.t_max, a.t_ref = sev, dt, float(r["Max_Temp_C"]), float(r["Ambient_Temp_C"])
+        a.lat, a.lon, a.area = lat, lon, r["Area"]
+        a.foto_termica, a.foto_visiva = photo(r["Thermal_Photo"]), photo(r["Visual_Photo"])
+        db.add(a)
+        n += 1
+    db.commit()
+    return {"imported": n, "campaign": camp_id, "source": path}
+
+
 # ── Anomalie ─────────────────────────────────────────────────────────────────
 
 @router.get("/anomalie")
@@ -265,6 +310,16 @@ def update_anomalia(ano_id: str, body: AnomaliaUpdate, db: Session = Depends(get
     db.commit()
     db.refresh(a)
     return _row(a)
+
+
+@router.get("/anomalie/{ano_id}/foto/{kind}")
+def anomaly_photo(ano_id: str, kind: Literal["termica", "visiva"], db: Session = Depends(get_db)):
+    """Only paths stored on the anomaly are served, untouched (RGB photos must stay original)."""
+    a = db.query(AnomaliaTermografica).get(ano_id)
+    path = a and (a.foto_termica if kind == "termica" else a.foto_visiva)
+    if not path or not os.path.exists(path):
+        raise HTTPException(404, f"No {kind} photo for '{ano_id}'")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 @router.post("/anomalie/{ano_id}/intervento", status_code=201)

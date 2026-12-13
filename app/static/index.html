@@ -204,7 +204,7 @@
 
 <header>
   <div class="logo">⚡ Auto<span>Thermo</span></div>
-  <div class="subtitle">PV Thermal Inspection Dashboard</div>
+  <div class="subtitle" id="site-name">PV Thermal Inspection Dashboard</div>
   <div class="hdr-right">
     <div class="status-pill">
       <div class="dot" id="sdot"></div>
@@ -228,11 +228,6 @@
           </div>
           <div id="fp-loading" style="display:none;font-size:0.7rem;color:var(--dim);padding-left:22px;">Loading footprints…</div>
           <div class="filter-row">
-            <input type="checkbox" id="lyr-plant" checked
-              onchange="toggleLayer(['plant-zone-fill','plant-zone-line','plant-zone-label','plant-dc'], this.checked)">
-            <span style="font-size:0.78rem;">⚡ ITS Zones (DWF)</span>
-          </div>
-          <div class="filter-row">
             <input type="checkbox" id="lyr-panels" checked
               onchange="toggleLayer(['panels-fill','panels-line','panels-circle'], this.checked)">
             <span style="font-size:0.78rem;">📐 Panel Layout</span>
@@ -242,6 +237,9 @@
               onchange="toggleLayer(['defects-circle'], this.checked)">
             <span style="font-size:0.78rem;">⚠ Defect Markers</span>
           </div>
+          <input type="search" id="search" class="fld-input" style="margin-top:4px"
+            placeholder="Search TX3-INV05-STR14-Panel01, TX3-INV05…"
+            title="Panel, string or inverter ID (any spelling). Zooms there and filters the defect list.">
         </div>
       </div>
 
@@ -306,6 +304,7 @@
             <button class="btn btn-sm" style="flex:1" onclick="toggleCampCreate()">+ New</button>
             <button class="btn btn-sm" style="flex:1" onclick="importScanToCampaign()" title="Import last scan into campaign">↑ Import scan</button>
           </div>
+          <button class="btn btn-sm" onclick="importManifest()" title="Load delivered defects (hotspots_summary.csv) into the selected campaign">⇪ Import pipeline results</button>
           <div id="camp-stats" style="display:none;font-size:.72rem;color:var(--dim)"></div>
           <div id="camp-create-form" style="display:none">
             <div style="display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border);padding-top:7px;">
@@ -377,7 +376,7 @@
             <div class="stat"><div class="val" id="st-total">0</div><div class="lbl">Defects</div></div>
             <div class="stat"><div class="val" id="st-frames">0</div><div class="lbl">Frames</div></div>
             <div class="stat"><div class="val" id="st-panels">—</div><div class="lbl">Panels hit</div></div>
-            <div class="stat"><div class="val" id="st-hs" style="color:var(--danger)">0</div><div class="lbl">Hotspots</div></div>
+            <div class="stat"><div class="val" id="st-hs" style="color:var(--danger)">0</div><div class="lbl">Critical</div></div>
           </div>
           <div id="cls-breakdown" style="margin-top:11px;"></div>
         </div>
@@ -419,24 +418,18 @@
     <!-- Legend (HTML overlay) -->
     <div class="legend-wrap">
       <div class="legend-box">
-        <div class="lg-title">Defect Type</div>
-        <div class="lg-row"><div class="lg-dot" style="background:#ef4444"></div><span>Hotspot</span></div>
-        <div class="lg-row"><div class="lg-dot" style="background:#f97316"></div><span>Bypass diode</span></div>
-        <div class="lg-row"><div class="lg-dot" style="background:#eab308"></div><span>Hot region</span></div>
-        <div class="lg-row"><div class="lg-dot" style="background:#3b82f6"></div><span>Cold region</span></div>
-        <div class="lg-sep"></div>
-        <div class="lg-title">Plant</div>
-        <div class="lg-row"><div class="lg-sq" style="background:#6366f1;border:1px dashed #6366f1"></div><span>ITS zone (Voronoi)</span></div>
-        <div class="lg-row"><div class="lg-dot" style="background:#facc15"></div><span>DC combiner</span></div>
+        <div class="lg-title">Severity (ΔT)</div>
+        <div class="lg-row"><div class="lg-dot" style="background:#dc2626"></div><span>Critical</span></div>
+        <div class="lg-row"><div class="lg-dot" style="background:#f97316"></div><span>Severe</span></div>
+        <div class="lg-row"><div class="lg-dot" style="background:#eab308"></div><span>Moderate</span></div>
+        <div class="lg-row"><div class="lg-dot" style="background:#38bdf8"></div><span>Minor</span></div>
         <div class="lg-sep"></div>
         <div class="lg-title">Image Footprint</div>
         <div class="lg-row"><div class="lg-sq" style="background:#67e8f9;border:1px dashed #67e8f9"></div><span>Camera coverage</span></div>
         <div class="lg-sep"></div>
-        <div class="lg-title">Panel Status</div>
+        <div class="lg-title">Panel (CAD)</div>
         <div class="lg-row"><div class="lg-sq" style="background:#22c55e"></div><span>No defect</span></div>
-        <div class="lg-row"><div class="lg-sq" style="background:#eab308"></div><span>Low severity</span></div>
-        <div class="lg-row"><div class="lg-sq" style="background:#f97316"></div><span>Medium</span></div>
-        <div class="lg-row"><div class="lg-sq" style="background:#ef4444"></div><span>Hotspot</span></div>
+        <div class="lg-row"><div class="lg-sq" style="background:#f97316"></div><span>Defective (severity colour)</span></div>
       </div>
     </div>
   </div>
@@ -463,23 +456,18 @@
 
 const API = '';
 
+/* Pipeline anomalies are keyed by severity (site config severity_c), YOLO scans by class. */
 const CLS_COLOR = {
+  Critical:     '#dc2626',
+  Severe:       '#f97316',
+  Moderate:     '#eab308',
+  Minor:        '#38bdf8',
   hotspot:      '#ef4444',
   bypass_diode: '#f97316',
   hot_region:   '#eab308',
   cold_region:  '#3b82f6',
 };
-const CLS_SEV = { hotspot: 3, bypass_diode: 2, hot_region: 1, cold_region: 0 };
-
-const ITS_COLORS = [
-  '#6366f1','#8b5cf6','#ec4899','#f43f5e','#f97316',
-  '#eab308','#22c55e','#10b981','#14b8a6','#06b6d4',
-  '#3b82f6','#a855f7','#d946ef','#fb7185','#fb923c',
-  '#facc15','#4ade80','#34d399','#2dd4bf','#38bdf8',
-];
-
-const SEV_COLORS    = ['#22c55e', '#eab308', '#f97316', '#ef4444'];
-const SEV_OPACITIES = [0.12, 0.25, 0.32, 0.42];
+const CLS_SEV = { Critical: 4, Severe: 3, Moderate: 2, Minor: 1, hotspot: 3, bypass_diode: 2, hot_region: 1, cold_region: 0 };
 
 const EMPTY_GJ = { type: 'FeatureCollection', features: [] };
 
@@ -489,6 +477,7 @@ let activeFilters = new Set(Object.keys(CLS_COLOR));
 let scanId        = null;
 let selDefectId   = null;
 let _mapReady     = false;
+let searchQ       = '';
 
 /* ── Map ────────────────────────────────────────────────────────────────────── */
 const map = new maplibregl.Map({
@@ -504,21 +493,13 @@ const map = new maplibregl.Map({
         maxzoom: 19,
         attribution: '© Esri World Imagery',
       },
-      'carto-labels': {
-        type: 'raster',
-        tiles: ['https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: '© CartoDB',
-      },
     },
     layers: [
       { id: 'esri-sat',     type: 'raster', source: 'esri-sat' },
-      { id: 'carto-labels', type: 'raster', source: 'carto-labels', paint: { 'raster-opacity': 0.55 } },
     ],
   },
-  center: [13.000387, 37.834954],
-  zoom: 14,
+  center: [12.632, 37.776],
+  zoom: 15,
   maxZoom: 22,
   attributionControl: false,
 });
@@ -538,7 +519,7 @@ map.on('load', () => {
   _mapReady = true;
 
   /* Add all GeoJSON sources (empty at first) */
-  ['plant', 'panels', 'defects', 'footprints'].forEach(id =>
+  ['panels', 'defects', 'footprints'].forEach(id =>
     map.addSource(id, { type: 'geojson', data: EMPTY_GJ })
   );
 
@@ -549,30 +530,6 @@ map.on('load', () => {
   map.addLayer({ id: 'footprints-line', type: 'line', source: 'footprints',
     layout: { visibility: 'none' },
     paint: { 'line-color': '#67e8f9', 'line-width': 0.8, 'line-opacity': 0.55, 'line-dasharray': [3, 3] } });
-
-  /* ── Plant zone layers ── */
-  map.addLayer({ id: 'plant-zone-fill', type: 'fill', source: 'plant',
-    filter: ['==', ['get', 'feature_type'], 'zone'],
-    paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.1 } });
-  map.addLayer({ id: 'plant-zone-line', type: 'line', source: 'plant',
-    filter: ['==', ['get', 'feature_type'], 'zone'],
-    paint: { 'line-color': ['get', 'color'], 'line-width': 1.8, 'line-dasharray': [5, 4], 'line-opacity': 0.75 } });
-  map.addLayer({ id: 'plant-zone-label', type: 'symbol', source: 'plant',
-    filter: ['==', ['get', 'feature_type'], 'label'],
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-size': 12,
-      'text-font': ['Open Sans Bold', 'Arial Unicode MS Regular'],
-      'text-allow-overlap': false,
-    },
-    paint: {
-      'text-color': ['get', 'color'],
-      'text-halo-color': 'rgba(0,0,0,0.92)',
-      'text-halo-width': 1.5,
-    } });
-  map.addLayer({ id: 'plant-dc', type: 'circle', source: 'plant',
-    filter: ['==', ['get', 'feature_type'], 'dc_combiner'],
-    paint: { 'circle-radius': 5, 'circle-color': '#facc15', 'circle-opacity': 0.9, 'circle-stroke-color': '#78350f', 'circle-stroke-width': 1.5 } });
 
   /* ── Panel layers ── */
   map.addLayer({ id: 'panels-fill', type: 'fill', source: 'panels',
@@ -592,12 +549,7 @@ map.on('load', () => {
     source: 'defects',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['get', 'confidence'], 0, 5, 1, 12],
-      'circle-color': ['match', ['get', 'class_name'],
-        'hotspot',      '#ef4444',
-        'bypass_diode', '#f97316',
-        'hot_region',   '#eab308',
-        'cold_region',  '#3b82f6',
-        '#94a3b8'],
+      'circle-color': ['get', 'color'],
       'circle-opacity': 0.88,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 1.5,
@@ -617,33 +569,18 @@ map.on('load', () => {
   map.on('mouseenter', 'defects-circle', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'defects-circle', () => { map.getCanvas().style.cursor = ''; });
 
-  /* Plant zones */
-  map.on('click', 'plant-zone-fill', e => {
-    new maplibregl.Popup({ maxWidth: '240px', offset: 10 })
-      .setLngLat(e.lngLat).setHTML(buildZonePopup(e.features[0].properties)).addTo(map);
+  /* Panels (CAD) */
+  map.on('click', 'panels-fill', e => {
+    if (map.queryRenderedFeatures(e.point, { layers: ['defects-circle'] }).length) return;
+    new maplibregl.Popup({ maxWidth: '260px', offset: 10 })
+      .setLngLat(e.lngLat).setHTML(buildPanelPopup(e.features[0].properties.panel_id)).addTo(map);
   });
-  map.on('mouseenter', 'plant-zone-fill', e => {
+  map.on('mouseenter', 'panels-fill', e => {
     map.getCanvas().style.cursor = 'pointer';
-    hoverTip.setLngLat(e.lngLat).setHTML(e.features[0].properties.name || '').addTo(map);
+    hoverTip.setLngLat(e.lngLat).setHTML(e.features[0].properties.panel_id).addTo(map);
   });
-  map.on('mousemove', 'plant-zone-fill', e => hoverTip.setLngLat(e.lngLat));
-  map.on('mouseleave', 'plant-zone-fill', () => { map.getCanvas().style.cursor = ''; hoverTip.remove(); });
-
-  /* DC combiners */
-  map.on('click', 'plant-dc', e => {
-    const p = e.features[0].properties;
-    new maplibregl.Popup({ maxWidth: '200px', offset: 10 })
-      .setLngLat(e.lngLat)
-      .setHTML(`<div class="pu-title">⚡ ${p.dc_id}</div><div style="font-size:.75rem;color:var(--dim)">DC Combiner Box</div><div style="font-size:.75rem;margin-top:4px">${p.its}</div>`)
-      .addTo(map);
-  });
-  map.on('mouseenter', 'plant-dc', e => {
-    map.getCanvas().style.cursor = 'pointer';
-    const p = e.features[0].properties;
-    hoverTip.setLngLat(e.lngLat).setHTML(`${p.dc_id} · DC Combiner (${p.its})`).addTo(map);
-  });
-  map.on('mousemove', 'plant-dc', e => hoverTip.setLngLat(e.lngLat));
-  map.on('mouseleave', 'plant-dc', () => { map.getCanvas().style.cursor = ''; hoverTip.remove(); });
+  map.on('mousemove', 'panels-fill', e => hoverTip.setLngLat(e.lngLat).setHTML(e.features[0].properties.panel_id));
+  map.on('mouseleave', 'panels-fill', () => { map.getCanvas().style.cursor = ''; hoverTip.remove(); });
 
   /* Footprint hover tooltip */
   map.on('mouseenter', 'footprints-fill', e => {
@@ -656,8 +593,7 @@ map.on('load', () => {
   map.on('mousemove', 'footprints-fill', e => hoverTip.setLngLat(e.lngLat));
   map.on('mouseleave', 'footprints-fill', () => { map.getCanvas().style.cursor = ''; hoverTip.remove(); });
 
-  loadPlantLayout();
-  autoCenter();
+  loadPanels();
   loadWmsLayers();
   loadCampaigns();
 });
@@ -692,6 +628,8 @@ async function checkHealth() {
     if (!r.ok) throw new Error();
     document.getElementById('sdot').className = 'dot online';
     document.getElementById('slabel').textContent = 'Server online';
+    const { site } = await r.json();
+    if (site) document.getElementById('site-name').textContent = `${site} · PV Thermal Inspection`;
   } catch {
     document.getElementById('sdot').className = 'dot offline';
     document.getElementById('slabel').textContent = 'Server offline';
@@ -772,22 +710,23 @@ function renderPanels(gj) {
   if (_mapReady) {
     map.getSource('panels').setData({ type: 'FeatureCollection', features: panelFeatures });
     const b = gjBounds(panelFeatures);
-    if (b) map.fitBounds(b, { padding: 40 });
+    if (b && !defects.length) map.fitBounds(b, { padding: 40 });
   }
+  if (defects.length) colorPanels();
 }
 
 function colorPanels() {
-  const sevMap = {};
+  const worst = {};   // panel_id → worst class_name on it
   for (const d of defects) {
     const pid = d.layout_mapping?.matched_panel_id;
     if (!pid || pid === 'UNMATCHED') continue;
-    const s = CLS_SEV[d.class_name] ?? 0;
-    if (!(pid in sevMap) || s > sevMap[pid]) sevMap[pid] = s;
+    if (!(pid in worst) || (CLS_SEV[d.class_name] ?? 0) > (CLS_SEV[worst[pid]] ?? 0)) worst[pid] = d.class_name;
   }
   panelFeatures = panelFeatures.map(f => {
     const pid = f.properties.panel_id || f.properties.PanelID || f.properties.id || '?';
-    const sev = sevMap[pid] ?? 0;
-    return { ...f, properties: { ...f.properties, fill_color: SEV_COLORS[sev] || '#22c55e', fill_opacity: SEV_OPACITIES[sev] || 0.12 } };
+    const cls = worst[pid];
+    return { ...f, properties: { ...f.properties,
+      fill_color: cls ? (CLS_COLOR[cls] || '#94a3b8') : '#22c55e', fill_opacity: cls ? 0.55 : 0.12 } };
   });
   if (_mapReady) map.getSource('panels').setData({ type: 'FeatureCollection', features: panelFeatures });
 }
@@ -838,6 +777,7 @@ function renderResults(data) {
       properties: {
         defect_id:      d.defect_id,
         class_name:     d.class_name,
+        color:          CLS_COLOR[d.class_name] || '#94a3b8',
         confidence:     d.confidence,
         frames_tracked: d.frames_tracked,
       },
@@ -859,8 +799,25 @@ function renderResults(data) {
   document.getElementById('list-card').style.display    = '';
 }
 
+const fmtT = v => v == null ? '—' : `${Number(v).toFixed(1)} °C`;
+
+function photoButtons(d) {
+  return (d.source_images || []).map((_, i) =>
+    `<button class="btn btn-primary" style="margin-top:6px;font-size:.72rem;padding:5px 0;" onclick="openImgModal('${d.defect_id}',${i})">${d._photoLabels?.[i] || '🖼 View Thermal Image'}</button>`).join('');
+}
+
 function buildDefectPopup(d) {
   const color = CLS_COLOR[d.class_name] || '#94a3b8';
+  if (d._tmax != null) return `
+    <div class="pu-title">${d.layout_mapping?.matched_panel_id || d.defect_id}</div>
+    <span class="pu-badge" style="background:${color}">${d.class_name}</span>
+    <div class="pu-row"><span class="pu-key">Type</span>     <span class="pu-val">${d._tipo || '—'}</span></div>
+    <div class="pu-row"><span class="pu-key">Max temp</span> <span class="pu-val">${fmtT(d._tmax)}</span></div>
+    <div class="pu-row"><span class="pu-key">Reference</span><span class="pu-val">${fmtT(d._tref)}</span></div>
+    <div class="pu-row"><span class="pu-key">ΔT</span>       <span class="pu-val">${d._delta != null ? (d._delta >= 0 ? '+' : '') + d._delta.toFixed(1) + ' °C' : '—'}</span></div>
+    <div class="pu-row"><span class="pu-key">Area</span>     <span class="pu-val">${d._area || '—'}</span></div>
+    <div class="pu-row"><span class="pu-key">Status</span>   <span class="pu-val">${d._stato || '—'}</span></div>
+    ${photoButtons(d)}`;
   const panel = d.layout_mapping?.matched_panel_id || '—';
   const dist  = d.layout_mapping?.distance_to_panel_center_m != null
     ? d.layout_mapping.distance_to_panel_center_m.toFixed(2) + ' m' : '—';
@@ -873,49 +830,50 @@ function buildDefectPopup(d) {
     <div class="pu-row"><span class="pu-key">Dist. to panel</span><span class="pu-val">${dist}</span></div>
     <div class="pu-row"><span class="pu-key">Altitude</span>       <span class="pu-val">${d.estimated_coordinates?.quadcopter_height_m?.toFixed(1)} m</span></div>
     <div class="pu-row"><span class="pu-key">GPS</span>            <span class="pu-val">${d.estimated_coordinates?.latitude?.toFixed(6)}, ${d.estimated_coordinates?.longitude?.toFixed(6)}</span></div>
-    ${d.source_images?.length ? `<button class="btn btn-primary" style="margin-top:9px;font-size:.72rem;padding:5px 0;" onclick="openImgModal('${d.defect_id}',0)">🖼 View Thermal Image</button>` : ''}`;
+    ${photoButtons(d)}`;
 }
 
-function buildZonePopup(p) {
-  const itsId   = p.id || '';
-  const anCount = _itsAnomalyCount[itsId] || 0;
-  const anBadge = anCount > 0
-    ? `<span style="background:rgba(239,68,68,.18);color:#ef4444;padding:1px 7px;border-radius:10px;font-size:.68rem;font-weight:600;margin-left:6px">${anCount} anomal${anCount===1?'y':'ies'}</span>`
-    : '';
+function buildPanelPopup(pid) {
+  const here = defects.filter(d => d.layout_mapping?.matched_panel_id === pid);
+  const [tx, inv, str] = pid.split('-');
   return `
-    <div class="pu-title">${p.name || 'ITS Zone'}${anBadge}</div>
-    <div class="pu-row"><span class="pu-key">ID</span>            <span class="pu-val">${itsId}</span></div>
-    <div class="pu-row"><span class="pu-key">Modules</span>       <span class="pu-val">${(p.total_modules||0).toLocaleString()}</span></div>
-    <div class="pu-row"><span class="pu-key">Strings (~)</span>   <span class="pu-val">${p.est_strings||'—'}</span></div>
-    <div class="pu-row"><span class="pu-key">DC Combiners</span>  <span class="pu-val">${p.dc_combiners||'—'}</span></div>
-    <div class="pu-row"><span class="pu-key">Table config</span>  <span class="pu-val" style="font-size:.65rem">${p.table_config||'—'}</span></div>
-    ${anCount > 0 ? `<button class="btn btn-primary" style="margin-top:9px;font-size:.72rem;padding:5px 0;" onclick="filterByIts('${itsId}')">🔍 Show anomalies</button>` : ''}`;
+    <div class="pu-title">${pid}</div>
+    <div class="pu-row"><span class="pu-key">Station</span>  <span class="pu-val">${tx}</span></div>
+    <div class="pu-row"><span class="pu-key">Inverter</span> <span class="pu-val">${tx}-${inv}</span></div>
+    <div class="pu-row"><span class="pu-key">String</span>   <span class="pu-val">${tx}-${inv}-${str}</span></div>
+    <div class="pu-row"><span class="pu-key">Anomalies</span><span class="pu-val">${here.length || 'none'}</span></div>
+    ${here.map(d => `<button class="btn btn-sm" style="margin-top:6px;width:100%" onclick="flyTo('${d.defect_id}')">${d.class_name} · ${d._tipo || d.defect_id}</button>`).join('')}`;
 }
 
-function filterByIts(itsId) {
-  if (!defects.length) return;
-  const filtered = defects.filter(d => d.layout_mapping?.matched_panel_id === itsId);
-  if (!filtered.length) { toast(`No anomalies for ${itsId}`, 'info'); return; }
-  defects = filtered;
-  renderList();
-  const features = filtered.map(d => ({
-    type: 'Feature',
-    properties: { defect_id: d.defect_id, class_name: d.class_name, confidence: d.confidence, frames_tracked: d.frames_tracked },
-    geometry: { type: 'Point', coordinates: [d.estimated_coordinates.longitude, d.estimated_coordinates.latitude] },
-  }));
-  if (_mapReady) {
-    map.getSource('defects').setData({ type: 'FeatureCollection', features });
-    const b = gjBounds(features);
-    if (b) map.fitBounds(b, { padding: 80 });
-  }
-  toast(`Showing ${filtered.length} anomalies for ${itsId}`, 'info');
+/* ── Search (panel / string / inverter, any spelling) ───────────────────────── */
+function normId(text) {
+  const m = text.toUpperCase().match(/([A-Z]+\d+)(?:-INV(\d+))?(?:-STR(?:ING)?(\d+))?(?:-PANEL(\d+))?/);
+  if (!m) return text.trim().toUpperCase();
+  return m[1] + (m[2] ? `-INV${m[2].padStart(2, '0')}` : '') + (m[3] ? `-STR${m[3].padStart(2, '0')}` : '')
+              + (m[4] ? `-PANEL${m[4].padStart(2, '0')}` : '');
 }
+const idMatches = (id, q) => { id = (id || '').toUpperCase(); return id === q || id.startsWith(q + '-'); };
+
+document.getElementById('search').addEventListener('change', e => {
+  searchQ = e.target.value.trim() ? normId(e.target.value) : '';
+  renderList();
+  if (!searchQ) return;
+  const hits = panelFeatures.filter(f => idMatches(f.properties.panel_id, searchQ));
+  if (!hits.length) { toast(`${searchQ} not found in the CAD`, 'err'); return; }
+  map.fitBounds(gjBounds(hits), { padding: 80, maxZoom: 21 });
+  if (hits.length === 1) {
+    const ring = hits[0].geometry.coordinates[0];
+    new maplibregl.Popup({ maxWidth: '260px', offset: 10 })
+      .setLngLat(ring[0]).setHTML(buildPanelPopup(hits[0].properties.panel_id)).addTo(map);
+  }
+  toast(`${searchQ}: ${hits.length} panel${hits.length === 1 ? '' : 's'}`, 'info');
+});
 
 /* ── Stats ──────────────────────────────────────────────────────────────────── */
 function updateStats(data) {
   document.getElementById('st-total').textContent  = data.defects_found;
   document.getElementById('st-frames').textContent = data.total_frames;
-  document.getElementById('st-hs').textContent     = defects.filter(d => d.class_name === 'hotspot').length;
+  document.getElementById('st-hs').textContent     = defects.filter(d => ['Critical', 'hotspot'].includes(d.class_name)).length;
   const panelsHit = new Set(
     defects.map(d => d.layout_mapping?.matched_panel_id).filter(p => p && p !== 'UNMATCHED')
   ).size;
@@ -972,7 +930,8 @@ function applyFilters() {
 /* ── Defect list ────────────────────────────────────────────────────────────── */
 function renderList() {
   const el      = document.getElementById('d-list');
-  const visible = defects.filter(d => activeFilters.has(d.class_name));
+  const visible = defects.filter(d => activeFilters.has(d.class_name)
+    && (!searchQ || idMatches(d.layout_mapping?.matched_panel_id, searchQ)));
   if (!visible.length) {
     el.innerHTML = '<div class="empty"><div class="ei">🔍</div>No defects match current filters</div>';
     return;
@@ -986,7 +945,7 @@ function renderList() {
         <div class="cls-dot" style="background:${color}"></div>
         <span class="d-id" onclick="flyTo('${d.defect_id}')" style="cursor:pointer">${d.defect_id}</span>
         <span class="d-cls" onclick="flyTo('${d.defect_id}')" style="cursor:pointer">${d.class_name.replace(/_/g,' ')}</span>
-        <span class="d-cf">${(d.confidence*100).toFixed(0)}%</span>
+        <span class="d-cf">${d._delta != null ? `${d._delta >= 0 ? '+' : ''}${d._delta.toFixed(1)}°` : `${(d.confidence*100).toFixed(0)}%`}</span>
         ${hasImg
           ? `<span style="cursor:pointer;font-size:.82rem" title="View image" onclick="openImgModal('${d.defect_id}',0)">🖼</span>`
           : '<span style="width:16px"></span>'}
@@ -1081,40 +1040,15 @@ document.getElementById('scan-path').addEventListener('input', () => {
   if (document.getElementById('lyr-footprints').checked) loadFootprints();
 });
 
-/* ── Plant layout (ITS zones from DWF) ─────────────────────────────────────── */
-async function loadPlantLayout() {
+/* ── Plant panels (CAD, python -m pv_inspect gis) ───────────────────────────── */
+async function loadPanels() {
   try {
-    const r = await fetch(`${API}/plant/geojson`);
-    if (!r.ok) return;
-    const gj = await r.json();
-    renderPlantZones(gj);
-  } catch (_) {}
-}
-
-function renderPlantZones(gj) {
-  /* Inject per-feature color into properties so MapLibre data-driven styling works */
-  const modified = {
-    ...gj,
-    features: gj.features.map(f => {
-      const p = f.properties || {};
-      let color = '#6366f1';
-      if (p.feature_type === 'zone' || p.feature_type === 'label') {
-        const num = parseInt(((p.name || '').match(/\d+/) || ['0'])[0]) - 1;
-        color = ITS_COLORS[Math.max(0, num) % ITS_COLORS.length];
-      }
-      return { ...f, properties: { ...p, color } };
-    }),
-  };
-
-  if (_mapReady) {
-    map.getSource('plant').setData(modified);
-    const zones = modified.features.filter(f => f.properties.feature_type === 'zone');
-    const b = gjBounds(zones);
-    if (b) map.fitBounds(b, { padding: 50 });
-  }
-
-  const dcs = modified.features.filter(f => f.properties.feature_type === 'dc_combiner');
-  toast(`Plant loaded — 20 ITS zones · ${dcs.length} DC combiners`, 'ok');
+    const r = await fetch(`${API}/plant/panels`);
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    renderPanels(await r.json());
+    document.getElementById('panel-badge').textContent = `${panelFeatures.length} panels`;
+    document.getElementById('panel-badge').style.display = '';
+  } catch (e) { toast('Panel layer: ' + e.message, 'err', 8000); }
 }
 
 /* ── Image modal ────────────────────────────────────────────────────────────── */
@@ -1140,9 +1074,26 @@ function _renderModalImage(d, idx) {
   const [x1, y1, x2, y2] = d.bbox_avg || [0, 0, 0, 0];
   const params = new URLSearchParams({ path: imgPath, x1, y1, x2, y2, cls: d.class_name, conf: d.confidence });
 
-  document.getElementById('img-modal-title').textContent =
-    `${d.defect_id} — ${d.class_name.replace(/_/g,' ')} (${(d.confidence*100).toFixed(0)}%)`;
-  document.getElementById('img-modal-img').src = `${API}/image?${params}`;
+  document.getElementById('img-modal-title').textContent = d._tmax != null
+    ? `${d.layout_mapping?.matched_panel_id} — ${d._photoLabels[idx]}`
+    : `${d.defect_id} — ${d.class_name.replace(/_/g,' ')} (${(d.confidence*100).toFixed(0)}%)`;
+  document.getElementById('img-modal-img').src = d._db ? `${API}${imgPath}` : `${API}/image?${params}`;
+  if (d._tmax != null) {
+    document.getElementById('img-modal-meta').innerHTML = `
+      <span class="mm-badge" style="background:${CLS_COLOR[d.class_name] || '#94a3b8'}">${d.class_name}</span>
+      <div class="mm-key">Panel ID</div>  <div class="mm-val">${d.layout_mapping?.matched_panel_id}</div>
+      <div class="mm-key">Type</div>      <div class="mm-val">${d._tipo || '—'}</div>
+      <div class="mm-key">Max temp</div>  <div class="mm-val">${fmtT(d._tmax)}</div>
+      <div class="mm-key">Reference</div> <div class="mm-val">${fmtT(d._tref)}</div>
+      <div class="mm-key">ΔT</div>        <div class="mm-val">${d._delta >= 0 ? '+' : ''}${d._delta.toFixed(1)} °C</div>
+      <div class="mm-key">Area</div>      <div class="mm-val">${d._area || '—'}</div>
+      <div class="mm-key">Photo</div>     <div class="mm-val" style="word-break:break-all">${d._photoNames[idx]}</div>
+      <div class="img-nav">
+        <button class="btn btn-sm" onclick="_stepImg(-1)" ${idx===0?'disabled':''}>◀ Thermal</button>
+        <button class="btn btn-sm" onclick="_stepImg(1)"  ${idx>=images.length-1?'disabled':''}>RGB ▶</button>
+      </div>`;
+    return;
+  }
 
   const panel = d.layout_mapping?.matched_panel_id || '—';
   const dist  = d.layout_mapping?.distance_to_panel_center_m?.toFixed(2) ?? '—';
@@ -1260,7 +1211,6 @@ async function addWmsLayer() {
 /* ── Campaign Management ─────────────────────────────────────────────────────── */
 let campaigns = [];
 let activeCampaignId = null;
-let _itsAnomalyCount = {};   // its_id → count (from last campaign load)
 
 async function loadCampaigns() {
   try {
@@ -1269,7 +1219,10 @@ async function loadCampaigns() {
     campaigns = await r.json();
     _renderCampSelect();
     const badge = document.getElementById('camp-badge');
-    if (campaigns.length) { badge.textContent = campaigns.length; badge.style.display = ''; }
+    if (campaigns.length) {
+      badge.textContent = campaigns.length; badge.style.display = '';
+      if (!activeCampaignId) { document.getElementById('camp-select').value = campaigns[0].id; onCampaignSelect(); }
+    }
   } catch (_) {}
 }
 
@@ -1315,10 +1268,6 @@ async function onCampaignSelect() {
     const r = await fetch(`${API}/campagne/${campId}/anomalie`);
     if (!r.ok) return;
     const data = await r.json();
-    _itsAnomalyCount = {};
-    for (const a of data) {
-      if (a.id_its) _itsAnomalyCount[a.id_its] = (_itsAnomalyCount[a.id_its] || 0) + 1;
-    }
     const el = document.getElementById('camp-stats');
     const c = campaigns.find(x => x.id === campId);
     const stato = c?.stato || '—';
@@ -1326,21 +1275,41 @@ async function onCampaignSelect() {
       &nbsp;${data.length} anomal${data.length === 1 ? 'y' : 'ies'}`;
     el.style.display = '';
     if (data.length > 0) {
-      const dbDefects = data.map(a => ({
-        defect_id:  a.id,
-        class_name: a.tipo_anomalia,
-        confidence: a.confidenza || 0,
-        frames_tracked: a.frames || 1,
-        estimated_coordinates: { latitude: a.lat, longitude: a.lon, quadcopter_height_m: a.altezza_m || 0 },
-        layout_mapping: a.id_its ? { matched_panel_id: a.id_its, distance_to_panel_center_m: 0 } : null,
-        source_images: a.foto_termica ? [a.foto_termica] : [],
-        _db: true, _gravita: a.gravita, _stato: a.stato,
-      }));
+      const dbDefects = data.map(a => {
+        const photos = [['termica', a.foto_termica, '🌡 Thermal'], ['visiva', a.foto_visiva, '📷 RGB (original)']]
+          .filter(p => p[1]);
+        const pid = a.id_modulo || a.id_its;
+        return {
+          defect_id:  a.id,
+          class_name: a.t_max != null ? a.gravita : a.tipo_anomalia,
+          confidence: a.confidenza ?? 1,
+          frames_tracked: a.frames || 1,
+          estimated_coordinates: { latitude: a.lat, longitude: a.lon, quadcopter_height_m: a.altezza_m || 0 },
+          layout_mapping: pid ? { matched_panel_id: pid, distance_to_panel_center_m: 0 } : null,
+          source_images: photos.map(p => `/anomalie/${a.id}/foto/${p[0]}`),
+          _photoLabels: photos.map(p => p[2]),
+          _photoNames: photos.map(p => p[1].split(/[\\/]/).pop()),
+          _db: true, _gravita: a.gravita, _stato: a.stato, _tipo: a.tipo_anomalia, _area: a.area,
+          _tmax: a.t_max, _tref: a.t_ref, _delta: a.delta_t,
+        };
+      }).sort((x, y) => (CLS_SEV[y.class_name] ?? 0) - (CLS_SEV[x.class_name] ?? 0) || (y._delta ?? 0) - (x._delta ?? 0));
       defects = dbDefects;
       renderResults({ defects: dbDefects, defects_found: dbDefects.length, total_frames: 0, scan_id: campId });
       toast(`${dbDefects.length} anomalies loaded from ${campId}`, 'ok');
     }
   } catch (e) { toast('Load error: ' + e.message, 'err'); }
+}
+
+async function importManifest() {
+  const campId = document.getElementById('camp-select').value;
+  if (!campId) { toast('Select a campaign first', 'err'); return; }
+  try {
+    const r = await fetch(`${API}/campagne/${campId}/import-manifest`, { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const d = await r.json();
+    toast(`${d.imported} delivered defects imported → ${campId}`, 'ok', 6000);
+    onCampaignSelect();
+  } catch (e) { toast('Import failed: ' + e.message, 'err', 8000); }
 }
 
 async function importScanToCampaign() {
@@ -1362,18 +1331,10 @@ function toggleCard(hd) {
 }
 
 /* ── Auto-center map on plant GPS ────────────────────────────────────────────── */
-async function autoCenter() {
-  const path = document.getElementById('scan-path').value.trim() || 'data/SP3/2026_05_13';
-  try {
-    const r = await fetch(`${API}/center?path=${encodeURIComponent(path)}`);
-    if (!r.ok) return;
-    const { latitude, longitude } = await r.json();
-    map.flyTo({ center: [longitude, latitude], zoom: 19, speed: 1.4, curve: 1.2 });
-  } catch (_) {}
+function autoCenter() {
+  const b = gjBounds(panelFeatures);
+  if (b) map.fitBounds(b, { padding: 40 });
 }
-
-/* Update auto-center when path input changes */
-document.getElementById('scan-path').addEventListener('change', () => autoCenter());
 
 document.addEventListener('keydown', e => {
   if (!document.getElementById('img-modal').classList.contains('on')) return;

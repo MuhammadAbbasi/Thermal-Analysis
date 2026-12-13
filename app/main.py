@@ -18,10 +18,11 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import OUTPUTS_DIR
+from app.config import OUTPUTS_DIR, SITE, site_path
 from app.database import init_db
 from app.layout_mapper import LayoutStore
 from app.models import (
@@ -52,6 +53,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)  # panel layer is ~5 MB of GeoJSON
 
 app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 app.include_router(plant_router)
@@ -92,7 +95,7 @@ def serve_ui():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "layout_loaded": state.layout_store is not None and len(state.layout_store.panels) > 0}
+    return {"status": "ok", "site": SITE["site"], "layout_loaded": state.layout_store is not None and len(state.layout_store.panels) > 0}
 
 
 @app.get("/scans")
@@ -123,9 +126,10 @@ def plant_geojson():
 
 @app.get("/plant/panels")
 def plant_panels():
-    path = os.path.join(_DATA_DIR, "plant_panels.geojson")
+    """CAD panel polygons of the site (python -m pv_inspect gis)."""
+    path = site_path(SITE["portal"]["panels"])
     if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="Panel GeoJSON not found.")
+        raise HTTPException(status_code=404, detail="Panel GeoJSON not found. Run: python -m pv_inspect gis --site ...")
     return FileResponse(path, media_type="application/json")
 
 

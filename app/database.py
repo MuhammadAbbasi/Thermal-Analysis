@@ -15,9 +15,11 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Float, ForeignKey,
-    Integer, String, Text, create_engine,
+    Integer, String, Text, create_engine, inspect, text,
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+
+from app.config import SITE
 
 _DB_PATH = os.path.join(os.path.dirname(__file__), "..", "autothermo.db")
 _DB_URL  = f"sqlite:///{os.path.abspath(_DB_PATH)}"
@@ -37,6 +39,13 @@ def get_db():
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    # ponytail: add-missing-columns only (no renames/drops); switch to Alembic if the schema keeps changing
+    for table in Base.metadata.sorted_tables:
+        have = {c["name"] for c in inspect(engine).get_columns(table.name)}
+        with engine.begin() as con:
+            for col in table.columns:
+                if col.name not in have:
+                    con.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}"))
 
 
 # ── Models ───────────────────────────────────────────────────────────────────
@@ -45,7 +54,7 @@ class CampagnaTermografica(Base):
     __tablename__ = "campagne_termografiche"
 
     id            = Column(String,  primary_key=True)   # CAMP-2026-001
-    id_impianto   = Column(String,  default="24S002_2E400")
+    id_impianto   = Column(String,  default=SITE["site"])
     data_rilievo  = Column(String)                       # ISO date YYYY-MM-DD
     operatore     = Column(String)
     strumento     = Column(String)
@@ -69,8 +78,8 @@ class AnomaliaTermografica(Base):
 
     id            = Column(String,  primary_key=True)     # DEF-XXXX or ANO-XXXX
     id_campagna   = Column(String,  ForeignKey("campagne_termografiche.id"))
-    id_impianto   = Column(String,  default="24S002_2E400")
-    id_its        = Column(String)                         # ITS12
+    id_impianto   = Column(String,  default=SITE["site"])
+    id_its        = Column(String)                         # ITS12 / TX3
     id_stringa    = Column(String)
     id_modulo     = Column(String)
     tipo_anomalia = Column(String)                         # hotspot | bypass_diode | hot_region | cold_region
@@ -82,7 +91,11 @@ class AnomaliaTermografica(Base):
     lon           = Column(Float)
     altezza_m     = Column(Float)
     bbox_avg      = Column(String)                         # JSON "[x1,y1,x2,y2]"
-    foto_termica  = Column(String)                         # path to best source image
+    foto_termica  = Column(String)                         # path to best source image / delivered thermal card
+    foto_visiva   = Column(String)                         # delivered original RGB photo
+    area          = Column(String)                         # survey area (Lotto 5, Area 6)
+    t_max         = Column(Float)                          # °C, hottest pixel inside the panel
+    t_ref         = Column(Float)                          # °C, healthy reference (panel median)
     note          = Column(Text)
     stato         = Column(String, default="aperta")       # aperta | assegnata | risolta | chiusa
     scan_id       = Column(String)

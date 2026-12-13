@@ -9,6 +9,9 @@
   5. Open work/<area>/review/: each image = final thermal crop + matched RGB photo.
      Put y in "confirm" for true defects (leave empty / n for false positives).
   6. python -m pv_inspect deliver --site ... --area ...   (only confirmed rows are delivered)
+
+  Portal panel layer (WGS84 GeoJSON of every CAD panel, written to portal.panels in the config):
+     python -m pv_inspect gis --site sites/mazara_a2a.json [--dxf <path>]
 """
 
 from __future__ import annotations
@@ -119,15 +122,33 @@ def cmd_deliver(cfg, area, wd, args):
     print(f"{len(rows)} defects delivered to {cfg['output_dirs']}")
 
 
+def cmd_gis(cfg, area, wd, args):
+    from pyproj import Transformer
+    to_ll = Transformer.from_crs(cfg["crs"].replace("::", ":"), "EPSG:4326", always_xy=True).transform
+    feats = []
+    for pid, p in sorted(cad.load_panels(cfg).items()):
+        ring = [[round(v, 7) for v in to_ll(x, y)] for x, y in p.quad()]
+        feats.append({"type": "Feature", "properties": {"panel_id": pid, "string": pid.rsplit("-", 1)[0]},
+                      "geometry": {"type": "Polygon", "coordinates": [ring + ring[:1]]}})
+    out = cfg["portal"]["panels"]
+    json.dump({"type": "FeatureCollection", "features": feats}, open(out, "w"), separators=(",", ":"))
+    print(f"{len(feats)} panels -> {out}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="pv_inspect", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["detect", "add", "measure", "deliver"])
+    ap.add_argument("command", choices=["detect", "add", "measure", "deliver", "gis"])
     ap.add_argument("panels", nargs="*", help="panel IDs for 'add' (any spelling)")
     ap.add_argument("--site", required=True)
-    ap.add_argument("--area", required=True)
+    ap.add_argument("--area", help="required by every command except gis")
     ap.add_argument("--type", default="", help="defect type for 'add'")
+    ap.add_argument("--dxf", help="read the CAD from this DXF instead of the config's 'dxf' (gis)")
     args = ap.parse_args()
     cfg = json.load(open(args.site, encoding="utf-8"))
+    if args.dxf:
+        cfg["dxf"] = args.dxf
+    if args.command == "gis":
+        return cmd_gis(cfg, None, None, args)
     if args.area not in cfg["areas"]:
         raise SystemExit(f"Unknown area {args.area!r}; config has {list(cfg['areas'])}")
     wd = os.path.join(cfg["work_dir"], re.sub(r"\W+", "-", args.area.lower()).strip("-"))

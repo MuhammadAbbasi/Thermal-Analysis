@@ -85,7 +85,12 @@ python -m pv_inspect deliver --site sites/mazara_a2a.json --area "Lotto 5"
 
 ## 4. Quickstart: Running the WebGIS Portal
 
+The portal shows the plant from `sites/mazara_a2a.json` (set `SITE=<path>` for another site).
+
 ```bash
+# Once per CAD revision: export every CAD panel as a WGS84 layer (writes portal.panels from the config)
+PYTHONPATH=src python -m pv_inspect gis --site sites/mazara_a2a.json --dxf "<path to Sfondo principale.dxf>"
+
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-Open `http://localhost:8000` in your browser to view the interactive map, upload scan results, and inspect detected defects.
+Open `http://localhost:8000`. In **Campaigns**, create a campaign, select it, and click **Import pipeline results**. This loads `hotspots_summary.csv` (`portal.manifest` in the config). Re-importing after a new `deliver` updates each panel in place instead of duplicating it. Each defect shows Tmax, reference temperature, ΔT, severity, the thermal card and the original RGB photo. The search box accepts panel, string or inverter IDs in any spelling.
