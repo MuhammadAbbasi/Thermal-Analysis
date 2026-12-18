@@ -1,16 +1,17 @@
 {
   "site": "Mazara A2A",
   "crs": "EPSG::32633",
-  "_comment_paths": "Local mode: the agent terminal cannot reach \\S01. CAD is read from the local mirror of the master DXF (\\S01\\get\\2025.01 Mazara 01 A2A\\05 - Thermography\\TERMOGRAFIE VOLO\\2 Sfondo\\Sfondo principale.dxf); deliverables and hatches are written locally and mirrored to \\S01 by the host.",
-  "dxf": "Sfondo principale_hotspots.dxf",
-  "dxf_out": "Sfondo principale_hotspots.dxf",
+  "metashape": "C:/Program Files/Agisoft/Metashape Pro/metashape.exe",
+  "_comment_paths": "CAD is read from the master DXF (read-only, never written). Deliverables, the hatched DXF and hotspots_summary.csv go to the campaign folder on Z: (= \\\\S01\\get), which the portal reads. Orthos are the exports detect was tuned on; 'python -m pv_inspect ortho' re-exports them from thermal_psx.",
+  "dxf": "Z:/2025.01 Mazara 01 A2A/05 - Thermography/TERMOGRAFIE VOLO/2 Sfondo/Sfondo principale.dxf",
+  "dxf_out": "Z:/2025.01 Mazara 01 A2A/05 - Thermography/TERMOGRAFIE VOLO/2 Sfondo/2026 10/Sfondo principale_hotspots.dxf",
   "hotspot_layer": "HOTSPOTS_TERMOGRAFIA",
   "string_layer": "PVcase Stringing Numbers",
   "tracker_block_prefix": "1P",
   "panels_per_string": 25,
   "work_dir": "work",
   "output_dirs": [
-    "guasti_panelli"
+    "Z:/2025.01 Mazara 01 A2A/05 - Thermography/TERMOGRAFIE VOLO/2 Sfondo/2026 10/guasti_panelli"
   ],
   "detect": {
     "_comment": "Tuned on Lotto 5 (2026-09-30): finds all 16 confirmed defects among 49 candidates (all in the top 32). Values are palette levels of heat_channel above the string median.",
@@ -65,17 +66,16 @@
     ]
   ],
   "portal": {
-    "_comment": "WebGIS portal (app/). panels = output of 'python -m pv_inspect gis'; manifest = default hotspots_summary.csv for 'Import pipeline results'.",
-    "panels": "data/mazara_panels.geojson",
-    "manifest": "Z:/2025.01 Mazara 01 A2A/05 - Thermography/TERMOGRAFIE VOLO/2 Sfondo/2026 10/guasti_panelli/hotspots_summary.csv"
+    "_comment": "WebGIS portal (app/). panels = output of 'python -m pv_inspect gis'; results are imported from output_dirs[0]/hotspots_summary.csv.",
+    "panels": "data/mazara_panels.geojson"
   },
   "areas": {
     "Lotto 5": {
-      "ortho": "scratch\\lotto5_thermal_ortho.tif",
+      "ortho": "C:/Users/user/Desktop/metashape-mcp-clean/scratch/lotto5_thermal_ortho.tif",
       "thermal_psx": "//S01/2 privato/2023.066 - FV Mazara A2A/TERMOGRAFIE/rilievo/2026.09.30/MazaraA2A lotto 5 TERMOGRAFIA.psx"
     },
     "Area 6": {
-      "ortho": "scratch\\area6_thermal_ortho.tif",
+      "ortho": "C:/Users/user/Desktop/metashape-mcp-clean/scratch/area6_thermal_ortho.tif",
       "thermal_psx": "//S01/2 privato/2023.066 - FV Mazara A2A/TERMOGRAFIE/rilievo/2026.09.30/MazaraA2A lotto ingresso TERMOGRAFIA.psx"
     }
   }

@@ -86,7 +86,7 @@ class InterventoCreate(BaseModel):
 
 
 class ManifestImport(BaseModel):
-    path: Optional[str] = None  # default: portal.manifest in the site config
+    path: Optional[str] = None  # default: output_dirs[0]/hotspots_summary.csv in the site config
 
 
 class WmsLayerCreate(BaseModel):
@@ -245,7 +245,7 @@ def import_manifest(camp_id: str, body: Optional[ManifestImport] = None, db: Ses
     """Load delivered defects from the pipeline manifest. Re-imports update the same panel, never duplicate."""
     if not db.query(CampagnaTermografica).get(camp_id):
         raise HTTPException(404, f"Campaign '{camp_id}' not found")
-    path = site_path((body and body.path) or SITE["portal"]["manifest"])
+    path = site_path((body and body.path) or os.path.join(SITE["output_dirs"][0], "hotspots_summary.csv"))
     if not os.path.exists(path):
         raise HTTPException(404, f"Manifest not found: {path}")
     folder = os.path.dirname(path)

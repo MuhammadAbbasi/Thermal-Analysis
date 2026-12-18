@@ -88,10 +88,13 @@ Writes `work/lotto-5/defects.csv` (sorted strongest first) and `previews/NNN_<Pa
 - Rows with `note = CHECK: ...` have the hotspot within 15 cm of a panel border: confirm the panel number in the preview before approving.
 - Missed defect: `python -m pv_inspect add --site ... --area ... TX3-INV12-STR10-Panel14 [--type "Cell hotspot"]` (any ID spelling).
 
-**3. Find the thermal photos (MCP, agent-driven)**
-- `open_project(<thermal_psx from config>, read_only=True)`
-- `project_points_to_cameras(input_file="work/lotto-5/points.json", output_file="work/lotto-5/cameras.json")`
-- Report any `missing` IDs to the user.
+**3. Find the thermal photos**
+```
+python -m pv_inspect cameras --site sites/mazara_a2a.json --area "Lotto 5"
+```
+Runs Metashape headless (`metashape` path in the config) on `thermal_psx`, opened read-only, for the approved rows only, and merges the result into `work/<area>/cameras.json`. Report any IDs it lists as not covered to the user. The MCP tool `project_points_to_cameras` does the same from an agent session.
+
+All steps are also available in the browser at `http://localhost:8000/inspect` (pipeline dashboard), one step at a time.
 
 **4. Measure temperatures**
 ```

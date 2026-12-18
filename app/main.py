@@ -33,6 +33,7 @@ from app.models import (
     ScanResponse,
 )
 from app.plant_router import router as plant_router
+from app.inspect_router import router as inspect_router
 from app import state
 from app.tracker_pipeline import _find_images, run_pipeline
 
@@ -58,6 +59,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)  # panel layer is ~5 MB of
 
 app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 app.include_router(plant_router)
+app.include_router(inspect_router)
 
 # Aliases to shared state (backwards compat for existing helpers)
 def _get_scan_store():      return state.scan_store
@@ -91,6 +93,11 @@ def _apply_layout(defects: List[DefectRecord], store: LayoutStore) -> List[Defec
 @app.get("/")
 def serve_ui():
     return FileResponse(os.path.join(_STATIC_DIR, "index.html"))
+
+
+@app.get("/inspect")
+def serve_inspect():
+    return FileResponse(os.path.join(_STATIC_DIR, "inspect.html"))
 
 
 @app.get("/health")

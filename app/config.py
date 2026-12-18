@@ -6,7 +6,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "src"))  # the portal reuses the pv_inspect pipeline package
 
 # Plant shown by the portal: same site config as the pipeline (SITE env var overrides).
-SITE = json.load(open(os.environ.get("SITE", os.path.join(ROOT, "sites", "mazara_a2a.json")), encoding="utf-8"))
+SITE_PATH = os.path.abspath(os.environ.get("SITE", os.path.join(ROOT, "sites", "mazara_a2a.json")))
+SITE = json.load(open(SITE_PATH, encoding="utf-8"))
 
 
 def site_path(p: str) -> str:
